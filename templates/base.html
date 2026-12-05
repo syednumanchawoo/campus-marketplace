@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="corporate">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}IUST Campus Marketplace{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="min-h-screen bg-base-200 flex flex-col">
+
+    <!-- Navbar -->
+    <header class="navbar bg-base-100 shadow-sm px-4 lg:px-8">
+        <div class="flex-1">
+            <a href="{{ url_for('index') }}" class="btn btn-ghost text-xl font-bold tracking-tight">
+                IUST Marketplace
+            </a>
+        </div>
+        <div class="flex-none flex items-center gap-2">
+            {% if g.user %}
+                </span>
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+                </form>
+                
+                <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm">Dashboard</a>
+                <a href="{{ url_for('new_listing') }}" class="btn btn-primary btn-sm">+ Sell Item</a>
+                <span class="text-sm text-base-content/70 hidden sm:inline">
+                    @{{ g.user.user_name }}
+                </span>
+
+                <form method="POST" action="{{ url_for('logout') }}">
+                    <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+                </form>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="btn btn-ghost btn-sm">Log in</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary btn-sm">Sign up</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <!-- Main Content & Flash Messages -->
+    <main class="container mx-auto px-4 py-6 flex-1 w-full max-w-6xl">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="space-y-2 mb-6">
+                    {% for category, message in messages %}
+                        <div role="alert" class="alert alert-{{ 'error' if category == 'error' else 'success' }}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer footer-center p-4 bg-base-100 text-base-content/70 text-sm border-t border-base-300">
+        <p>IUST Campus Marketplace &middot; PostgreSQL + Flask DBMS Project</p>
+    </footer>
+
+</body>
+</html>

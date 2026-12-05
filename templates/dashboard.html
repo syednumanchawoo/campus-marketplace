@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold">My Dashboard</h1>
+        <p class="text-sm text-base-content/70">Manage your active orders, incoming offers, sent offers, and listings.</p>
+    </div>
+    <a href="{{ url_for('new_listing') }}" class="btn btn-primary btn-sm">+ Sell New Item</a>
+</div>
+
+<!-- 1. ORDERS SECTION -->
+<section class="mb-8">
+    <h2 class="text-xl font-bold mb-3">Orders ({{ my_orders|length }})</h2>
+    {% if my_orders %}
+        <div class="space-y-3">
+            {% for o in my_orders %}
+                {% set is_seller = (o.seller_id == g.user.user_id) %}
+                <div class="card bg-base-100 shadow-sm">
+                    <div class="card-body p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="badge badge-sm {{ 'badge-primary' if is_seller else 'badge-secondary' }}">
+                                    {{ 'SELLING' if is_seller else 'BUYING' }}
+                                </span>
+                                {% if o.status == 'IN_PROGRESS' %}
+                                    <span class="badge badge-warning badge-sm">IN_PROGRESS</span>
+                                {% elif o.status == 'COMPLETED' %}
+                                    <span class="badge badge-success badge-sm">COMPLETED</span>
+                                {% else %}
+                                    <span class="badge badge-error badge-sm">CANCELLED</span>
+                                {% endif %}
+                                <span class="text-xs text-base-content/60">Order #{{ o.order_id }}</span>
+                            </div>
+
+                            <a href="{{ url_for('listing_detail', listing_id=o.listing_id) }}"
+                               class="text-lg font-bold hover:underline block">
+                                {{ o.listing_title }}
+                            </a>
+
+                            <div class="text-sm text-base-content/70 flex flex-wrap gap-x-4 gap-y-1">
+                                <span>
+                                    <strong>Agreed Price:</strong>
+                                    {% if o.offered_price == 0 %}Free{% else %}₹{{ "%.0f"|format(o.offered_price) }}{% endif %}
+                                </span>
+                                <span><strong>Payment:</strong> {{ o.payment_method }}</span>
+                                {% if o.meetup_location %}
+                                    <span><strong>Meetup:</strong> {{ o.meetup_location }}</span>
+                                {% endif %}
+                                <span>
+                                    <strong>{{ 'Buyer' if is_seller else 'Seller' }}:</strong>
+                                    @{{ o.buyer_username if is_seller else o.seller_username }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            {% if o.status == 'IN_PROGRESS' %}
+                                {% if is_seller %}
+                                    <form method="POST" action="{{ url_for('complete_order', order_id=o.order_id) }}"
+                                          onsubmit="return confirm('Mark this order COMPLETED and listing SOLD?');">
+                                        <button type="submit" class="btn btn-success btn-sm">Mark Completed</button>
+                                    </form>
+                                {% endif %}
+                                <form method="POST" action="{{ url_for('cancel_order', order_id=o.order_id) }}"
+                                      onsubmit="return confirm('Cancel this order? The listing will return to AVAILABLE.');">
+                                    <button type="submit" class="btn btn-error btn-outline btn-sm">Cancel Order</button>
+                                </form>
+                            {% else %}
+                                <!-- Step 5 will place the Leave Review button right here -->
+                                <span class="text-xs text-base-content/60">
+                                    Finalized {{ o.completed_at.strftime('%d %b %Y') if o.completed_at else '' }}
+                                </span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+            No orders yet. Accept an offer on one of your listings or have your offer accepted to create an order.
+        </div>
+    {% endif %}
+</section>
+
+<!-- 2. INCOMING OFFERS (AS SELLER) -->
+<section class="mb-8">
+    <h2 class="text-xl font-bold mb-3">Incoming Offers on My Listings ({{ incoming_offers|length }})</h2>
+    {% if incoming_offers %}
+        <div class="space-y-3">
+            {% for ofr in incoming_offers %}
+                <div class="card bg-base-100 shadow-sm">
+                    <div class="card-body p-4 space-y-3">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <a href="{{ url_for('listing_detail', listing_id=ofr.listing_id) }}"
+                                   class="font-bold hover:underline">
+                                    {{ ofr.listing_title }}
+                                </a>
+                                <div class="text-sm text-base-content/70 mt-0.5">
+                                    Offer from <strong>@{{ ofr.buyer_username }}</strong> ({{ ofr.buyer_name }}):
+                                    <span class="font-bold text-primary">
+                                        {% if ofr.offered_price == 0 %}Free{% else %}₹{{ "%.0f"|format(ofr.offered_price) }}{% endif %}
+                                    </span>
+                                    <span class="text-xs">(Asking: ₹{{ "%.0f"|format(ofr.asking_price) }})</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="badge badge-outline badge-sm">Listing: {{ ofr.listing_status }}</span>
+                                <span class="badge badge-sm
+                                    {% if ofr.status == 'PENDING' %}badge-info
+                                    {% elif ofr.status == 'ACCEPTED' %}badge-success
+                                    {% else %}badge-ghost{% endif %}">
+                                    {{ ofr.status }}
+                                </span>
+                            </div>
+                        </div>
+
+                        {% if ofr.status == 'PENDING' and ofr.listing_status == 'AVAILABLE' %}
+                            <div class="flex flex-wrap items-end gap-2 pt-2 border-t border-base-200">
+                                <!-- Accept & Create Order Form -->
+                                <form method="POST" action="{{ url_for('accept_offer', offer_id=ofr.offer_id) }}"
+                                      class="flex flex-wrap items-end gap-2 flex-1">
+                                    <div>
+                                        <label class="label py-0 text-xs">Payment</label>
+                                        <select name="payment_method" class="select select-bordered select-sm">
+                                            {% if ofr.offered_price == 0 %}
+                                                <option value="NONE">NONE (Free)</option>
+                                            {% else %}
+                                                <option value="CASH">CASH</option>
+                                                <option value="UPI">UPI</option>
+                                                <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+                                            {% endif %}
+                                        </select>
+                                    </div>
+                                    <div class="flex-1 min-w-48">
+                                        <label class="label py-0 text-xs">Campus Meetup Location</label>
+                                        <input type="text" name="meetup_location" required maxlength="100"
+                                               placeholder="e.g. Central Library Gate"
+                                               class="input input-bordered input-sm w-full" />
+                                    </div>
+                                    <button type="submit" class="btn btn-primary btn-sm">Accept &amp; Create Order</button>
+                                </form>
+
+                                <!-- Sibling Reject Form (never nest forms) -->
+                                <form method="POST" action="{{ url_for('reject_offer', offer_id=ofr.offer_id) }}">
+                                    <button type="submit" class="btn btn-ghost btn-sm text-error">Reject</button>
+                                </form>
+                            </div>
+                        {% elif ofr.status == 'PENDING' %}
+                            <div class="text-xs text-base-content/60 pt-1 border-t border-base-200">
+                                Listing is currently {{ ofr.listing_status }}. If the active order is cancelled, you can accept this offer.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+            No incoming offers yet.
+        </div>
+    {% endif %}
+</section>
+
+<!-- 3. SENT OFFERS (AS BUYER) -->
+<section class="mb-8">
+    <h2 class="text-xl font-bold mb-3">My Sent Offers ({{ sent_offers|length }})</h2>
+    {% if sent_offers %}
+        <div class="overflow-x-auto bg-base-100 rounded-box shadow-sm">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Listing</th>
+                        <th>Seller</th>
+                        <th>My Offer</th>
+                        <th>Offer Status</th>
+                        <th>Listing Status</th>
+                        <th class="text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ofr in sent_offers %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('listing_detail', listing_id=ofr.listing_id) }}" class="font-medium hover:underline">
+                                    {{ ofr.listing_title }}
+                                </a>
+                            </td>
+                            <td>@{{ ofr.seller_username }}</td>
+                            <td class="font-semibold">
+                                {% if ofr.offered_price == 0 %}Free{% else %}₹{{ "%.0f"|format(ofr.offered_price) }}{% endif %}
+                            </td>
+                            <td><span class="badge badge-sm badge-outline">{{ ofr.status }}</span></td>
+                            <td><span class="badge badge-sm badge-ghost">{{ ofr.listing_status }}</span></td>
+                            <td class="text-right">
+                                {% if ofr.status == 'PENDING' %}
+                                    <form method="POST" action="{{ url_for('withdraw_offer', offer_id=ofr.offer_id) }}">
+                                        <button type="submit" class="btn btn-ghost btn-xs text-error">Withdraw</button>
+                                    </form>
+                                {% else %}
+                                    <span class="text-xs text-base-content/50">&mdash;</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+            You haven't submitted any offers yet.
+        </div>
+    {% endif %}
+</section>
+
+<!-- 4. MY LISTINGS -->
+<section>
+    <h2 class="text-xl font-bold mb-3">My Listings ({{ my_listings|length }})</h2>
+    {% if my_listings %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% for item in my_listings %}
+                <a href="{{ url_for('listing_detail', listing_id=item.listing_id) }}"
+                   class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow min-w-0">
+                    <div class="card-body p-4 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="badge badge-outline badge-xs">{{ item.category_name }}</span>
+                            <span class="badge badge-xs
+                                {% if item.status == 'AVAILABLE' %}badge-success
+                                {% elif item.status == 'RESERVED' %}badge-warning
+                                {% else %}badge-neutral{% endif %}">
+                                {{ item.status }}
+                            </span>
+                        </div>
+                        <h3 class="font-bold truncate mt-1">{{ item.title }}</h3>
+                        <div class="text-sm font-semibold text-primary">
+                            {% if item.price == 0 %}Free{% else %}₹{{ "%.0f"|format(item.price) }}{% endif %}
+                        </div>
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+            You haven't posted any listings yet.
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

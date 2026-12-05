@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}{{ listing.title }} | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{{ url_for('index') }}" class="btn btn-ghost btn-sm">&larr; Back to Listings</a>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+    <!-- Left 2 columns: Photo Gallery + Description -->
+    <div class="lg:col-span-2 space-y-6">
+        <div class="card bg-base-100 shadow-sm overflow-hidden">
+            <figure class="bg-base-300 h-80 sm:h-96 flex items-center justify-center overflow-hidden">
+                <img
+                    id="main-photo"
+                    src="{{ images[0].image_url if images else 'https://placehold.co/800x500?text=No+Image' }}"
+                    alt="{{ listing.title }}"
+                    class="w-full h-full object-contain bg-base-200"
+                />
+            </figure>
+
+            {% if images|length > 1 %}
+                <div class="p-3 flex gap-2 overflow-x-auto bg-base-100 border-t border-base-200">
+                    {% for img in images %}
+                        <button type="button"
+                                onclick="document.getElementById('main-photo').src='{{ img.image_url }}'"
+                                class="w-20 h-16 rounded border border-base-300 overflow-hidden shrink-0 hover:border-primary cursor-pointer">
+                            <img src="{{ img.image_url }}" alt="Thumbnail" class="w-full h-full object-cover" />
+                        </button>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+                <h2 class="text-lg font-bold mb-2">Description</h2>
+                <p class="whitespace-pre-line text-base-content/80">{{ listing.description }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right column: Price, Status, Seller Info & Actions -->
+    <div class="space-y-4">
+        <div class="card bg-base-100 shadow-sm">
+            <div class="card-body space-y-4">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="badge badge-outline">{{ listing.category_name }}</span>
+                    <span class="badge badge-ghost">{{ listing.listing_type }}</span>
+                    {% if listing.status == 'AVAILABLE' %}
+                        <span class="badge badge-success">AVAILABLE</span>
+                    {% elif listing.status == 'RESERVED' %}
+                        <span class="badge badge-warning">RESERVED</span>
+                    {% else %}
+                        <span class="badge badge-neutral">{{ listing.status }}</span>
+                    {% endif %}
+                </div>
+
+                <div>
+                    <h1 class="text-2xl font-bold leading-snug">{{ listing.title }}</h1>
+                    <div class="text-3xl font-extrabold mt-2 text-primary">
+                        {% if listing.price == 0 %}
+                            Free
+                        {% else %}
+                            ₹{{ "%.0f"|format(listing.price) }}
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="text-sm text-base-content/70 space-y-1 border-t border-base-200 pt-3">
+                    {% if listing.item_condition %}
+                        <div><strong>Condition:</strong> {{ listing.item_condition }}</div>
+                    {% endif %}
+                    <div><strong>Posted:</strong> {{ listing.created_at.strftime('%d %b %Y') }}</div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="border-t border-base-200 pt-4 space-y-3">
+                    {% if is_seller %}
+                        <div class="text-xs text-base-content/60">This is your listing.</div>
+                        {% if pending_offer_count > 0 %}
+                            <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-sm w-full">
+                                View {{ pending_offer_count }} Pending Offer{{ 's' if pending_offer_count != 1 else '' }}
+                            </a>
+                        {% endif %}
+                        {% if listing.status == 'AVAILABLE' %}
+                            <form method="POST" action="{{ url_for('remove_listing', listing_id=listing.listing_id) }}"
+                                  onsubmit="return confirm('Remove this listing from the marketplace?');">
+                                <button type="submit" class="btn btn-error btn-outline btn-sm w-full">
+                                    Remove Listing
+                                </button>
+                            </form>
+                        {% else %}
+                            <button class="btn btn-sm w-full" disabled>
+                                Cannot remove ({{ listing.status }})
+                            </button>
+                        {% endif %}
+
+                    {% elif not g.user %}
+                        <a href="{{ url_for('login') }}" class="btn btn-primary w-full">
+                            Log in to Make an Offer
+                        </a>
+
+                    {% elif listing.status == 'AVAILABLE' %}
+                        <form method="POST" action="{{ url_for('make_offer', listing_id=listing.listing_id) }}" class="space-y-2">
+                            <label class="label py-0 text-xs font-medium">Your Offer Price (₹)</label>
+                            <div class="join w-full">
+                                <input type="number" name="offered_price"
+                                       value="{{ '%.0f'|format(listing.price) }}"
+                                       min="0" step="0.01" required
+                                       class="input input-bordered join-item w-full" />
+                                <button type="submit" class="btn btn-primary join-item">Send Offer</button>
+                            </div>
+                        </form>
+
+                        {% if my_offers %}
+                            <div class="pt-2 border-t border-base-200 space-y-1.5">
+                                <div class="text-xs font-semibold text-base-content/60">Your Offers on This Item</div>
+                                {% for ofr in my_offers %}
+                                    <div class="flex items-center justify-between text-xs bg-base-200/70 rounded px-2.5 py-1.5">
+                                        <span>
+                                            <strong>{% if ofr.offered_price == 0 %}Free{% else %}₹{{ "%.0f"|format(ofr.offered_price) }}{% endif %}</strong>
+                                            &middot; {{ ofr.status }}
+                                        </span>
+                                        {% if ofr.status == 'PENDING' %}
+                                            <form method="POST" action="{{ url_for('withdraw_offer', offer_id=ofr.offer_id) }}">
+                                                <button type="submit" class="link link-error">Withdraw</button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+
+                    {% else %}
+                        <button class="btn w-full" disabled>Item is {{ listing.status }}</button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Seller Card (powered by v_user_ratings) -->
+        <div class="card bg-base-100 shadow-sm">
+            <div class="card-body">
+                <div class="text-xs uppercase tracking-wide text-base-content/60 font-semibold">Seller</div>
+                <div class="text-lg font-bold">{{ listing.seller_name }}</div>
+                <div class="text-sm text-base-content/70">@{{ listing.seller_username }}</div>
+                <div class="mt-2 text-sm">
+                    {% if seller_rating and seller_rating.total_reviews > 0 %}
+                        <span class="font-semibold">{{ seller_rating.avg_rating }} / 5.0</span>
+                        <span class="text-base-content/60">({{ seller_rating.total_reviews }} review{{ 's' if seller_rating.total_reviews != 1 else '' }})</span>
+                    {% else %}
+                        <span class="text-base-content/60">No reviews yet</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
