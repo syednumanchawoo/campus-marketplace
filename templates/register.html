@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Sign Up | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto card bg-base-100 shadow-sm mt-4">
+    <div class="card-body">
+        <h1 class="text-2xl font-bold mb-1">Create Student Account</h1>
+        <p class="text-sm text-base-content/70 mb-4">
+            Requires an official <code>@iust.ac.in</code> or <code>@islamicuniversity.edu.in</code> email.
+        </p>
+
+        <form method="POST" class="space-y-3">
+            <div>
+                <label class="label text-sm font-medium">Full Name</label>
+                <input type="text" name="full_name" value="{{ form.get('full_name', '') }}" required
+                       placeholder="e.g. Syed Numan" class="input input-bordered w-full" />
+            </div>
+
+            <div>
+                <label class="label text-sm font-medium">Username</label>
+                <input type="text" name="user_name" value="{{ form.get('user_name', '') }}" required
+                       placeholder="e.g. numan_cse" class="input input-bordered w-full" />
+            </div>
+
+            <div>
+                <label class="label text-sm font-medium">University Email</label>
+                <input type="email" name="email" value="{{ form.get('email', '') }}" required
+                       placeholder="name@iust.ac.in" class="input input-bordered w-full" />
+            </div>
+
+            <div>
+                <label class="label text-sm font-medium">Phone (Optional)</label>
+                <input type="text" name="phone" value="{{ form.get('phone', '') }}"
+                       placeholder="10-digit number" class="input input-bordered w-full" />
+            </div>
+
+            <div>
+                <label class="label text-sm font-medium">Password</label>
+                <input type="password" name="password" required minlength="6"
+                       placeholder="At least 6 characters" class="input input-bordered w-full" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full mt-2">Sign Up & Send OTP</button>
+        </form>
+
+        <p class="text-sm text-center mt-4 text-base-content/70">
+            Already have an account?
+            <a href="{{ url_for('login') }}" class="link link-primary">Log in</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

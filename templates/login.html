@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Log In | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto card bg-base-100 shadow-sm mt-8">
+    <div class="card-body">
+        <h1 class="text-2xl font-bold mb-1">Log In</h1>
+        <p class="text-sm text-base-content/70 mb-4">Sign in with your IUST email or username.</p>
+
+        <form method="POST" class="space-y-3">
+            <div>
+                <label class="label text-sm font-medium">Email or Username</label>
+                <input type="text" name="identifier" value="{{ identifier }}" required
+                       placeholder="aamir_cse or aamir.mir@iust.ac.in" class="input input-bordered w-full" />
+            </div>
+
+            <div>
+                <label class="label text-sm font-medium">Password</label>
+                <input type="password" name="password" required
+                       placeholder="Your password" class="input input-bordered w-full" />
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full mt-2">Log In</button>
+        </form>
+
+        <p class="text-sm text-center mt-4 text-base-content/70">
+            New to IUST Marketplace?
+            <a href="{{ url_for('register') }}" class="link link-primary">Create an account</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

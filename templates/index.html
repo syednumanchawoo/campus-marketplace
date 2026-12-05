@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Browse Listings | IUST Marketplace{% endblock %}
+
+{% block content %}
+<!-- Search & Filter Bar -->
+<form method="GET" action="{{ url_for('index') }}" class="bg-base-100 p-4 rounded-box shadow-sm mb-6 flex flex-col md:flex-row gap-3">
+    <input
+        type="text"
+        name="q"
+        value="{{ search_query }}"
+        placeholder="Search calculators, Morris Mano, kettle, tutoring..."
+        class="input input-bordered flex-1"
+    />
+
+    <select name="category" class="select select-bordered md:w-60">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+            <option value="{{ cat.category_id }}" {% if selected_category == cat.category_id|string %}selected{% endif %}>
+                {% if cat.parent_category_id %}&nbsp;&nbsp;&mdash; {% endif %}{{ cat.category_name }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <button type="submit" class="btn btn-primary">Filter</button>
+    {% if search_query or selected_category %}
+        <a href="{{ url_for('index') }}" class="btn btn-ghost">Reset</a>
+    {% endif %}
+</form>
+
+<!-- Results Header -->
+<div class="flex items-center justify-between mb-4">
+    <h1 class="text-2xl font-bold">Campus Listings</h1>
+    <span class="text-sm text-base-content/70">{{ listings|length }} item(s) found</span>
+</div>
+
+<!-- Listings Grid -->
+{% if listings %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for item in listings %}
+            <a href="{{ url_for('listing_detail', listing_id=item.listing_id) }}"
+               class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow min-w-0 overflow-hidden">
+                <figure class="h-48 bg-base-300 overflow-hidden">
+                    <img
+                        src="{{ item.primary_image_url or 'https://placehold.co/600x400?text=No+Image' }}"
+                        alt="{{ item.title }}"
+                        class="w-full h-full object-cover"
+                    />
+                </figure>
+                <div class="card-body p-5 min-w-0">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="badge badge-outline">{{ item.category_name }}</span>
+                        {% if item.status == 'AVAILABLE' %}
+                            <span class="badge badge-success badge-sm">AVAILABLE</span>
+                        {% elif item.status == 'RESERVED' %}
+                            <span class="badge badge-warning badge-sm">RESERVED</span>
+                        {% else %}
+                            <span class="badge badge-neutral badge-sm">{{ item.status }}</span>
+                        {% endif %}
+                    </div>
+
+                    <h2 class="text-lg font-bold mt-1 truncate" title="{{ item.title }}">{{ item.title }}</h2>
+                    <p class="text-sm text-base-content/70 line-clamp-2">{{ item.description }}</p>
+
+                    <div class="flex items-center justify-between mt-3 pt-3 border-t border-base-200">
+                        <div>
+                            <div class="text-lg font-bold">
+                                {% if item.price == 0 %}
+                                    Free
+                                {% else %}
+                                    ₹{{ "%.0f"|format(item.price) }}
+                                {% endif %}
+                            </div>
+                            <div class="text-xs text-base-content/60">
+                                by @{{ item.seller_username }}
+                                {% if item.item_condition %}&middot; {{ item.item_condition }}{% endif %}
+                            </div>
+                        </div>
+                        <span class="badge badge-ghost badge-sm">{{ item.listing_type }}</span>
+                    </div>
+                </div>
+            </a>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="bg-base-100 rounded-box p-12 text-center shadow-sm">
+        <p class="text-lg font-medium">No listings match your filter.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-primary btn-sm mt-4">Show all listings</a>
+    </div>
+{% endif %}
+{% endblock %}

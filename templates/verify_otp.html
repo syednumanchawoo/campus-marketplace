@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Verify Email | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto card bg-base-100 shadow-sm mt-8">
+    <div class="card-body">
+        <h1 class="text-2xl font-bold mb-1">Verify Your Email</h1>
+        <p class="text-sm text-base-content/70 mb-4">
+            Enter the 6-digit OTP sent to <strong>{{ email }}</strong>
+            <span class="block text-xs mt-1">(Dev mode: check your Flask terminal window)</span>
+        </p>
+
+        <form method="POST" class="space-y-4">
+            <input type="text" name="otp" required maxlength="6" pattern="\d{6}"
+                   placeholder="6-digit OTP"
+                   class="input input-bordered w-full text-center text-2xl tracking-widest font-mono" />
+            <button type="submit" class="btn btn-primary w-full">Verify & Continue</button>
+        </form>
+
+        <form method="POST" action="{{ url_for('resend_otp') }}" class="mt-3 text-center">
+            <button type="submit" class="btn btn-ghost btn-sm">Resend OTP</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
