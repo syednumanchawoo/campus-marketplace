@@ -79,8 +79,8 @@ CREATE TABLE orders (
     payment_method VARCHAR(20) NOT NULL
         CHECK (payment_method IN ('NONE', 'CASH', 'UPI', 'BANK_TRANSFER')),
     meetup_location VARCHAR(100),
-    status VARCHAR(20) NOT NULL DEFAULT 'IN PROCESS'
-        CHECK (status IN ('IN_PROCESS', 'CANCELLED', 'COMPLETED')),
+    status VARCHAR(20) NOT NULL DEFAULT 'IN_PROGRESS'
+        CHECK (status IN ('IN_PROGRESS', 'CANCELLED', 'COMPLETED')),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     completed_at TIMESTAMP
         CHECK (completed_at IS NULL OR status = 'COMPLETED')
