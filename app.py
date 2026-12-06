@@ -34,8 +34,9 @@ def allowed_file(filename: str) -> bool:
 # ============================================================
 @app.before_request
 def load_logged_in_user():
-    """Load current user from PostgreSQL into g.user for every request."""
+    """Load current user and unread message count into g for every request."""
     user_id = session.get("user_id")
+    g.unread_count = 0
     if user_id is None:
         g.user = None
         return
@@ -52,12 +53,27 @@ def load_logged_in_user():
         )
         user = cur.fetchone()
 
-    # Kick out deleted or deactivated users automatically
-    if user is None or not user["is_active"]:
-        session.clear()
-        g.user = None
-    else:
+        if user is None or not user["is_active"]:
+            session.clear()
+            g.user = None
+            return
+
         g.user = user
+
+        # Count unread messages sent by other students in the user's conversations
+        cur.execute(
+            """
+            SELECT COUNT(*) AS cnt
+            FROM messages m
+            JOIN conversations c ON m.conversation_id = c.conversation_id
+            JOIN listings l ON c.listing_id = l.listing_id
+            WHERE (c.buyer_id = %s OR l.seller_id = %s)
+              AND m.sender_id <> %s
+              AND m.is_read = FALSE;
+            """,
+            (user_id, user_id, user_id),
+        )
+        g.unread_count = cur.fetchone()["cnt"]
 
 
 def login_required(view):
@@ -606,18 +622,23 @@ def dashboard():
                 buyer.user_name AS buyer_username,
                 buyer.full_name AS buyer_name,
                 seller.user_name AS seller_username,
-                seller.full_name AS seller_name
+                seller.full_name AS seller_name,
+                r.review_id AS my_review_id,
+                r.rating AS my_rating
             FROM orders o
             JOIN offers ofr ON o.offer_id = ofr.offer_id
             JOIN listings l ON ofr.listing_id = l.listing_id
             JOIN users buyer ON ofr.buyer_id = buyer.user_id
             JOIN users seller ON l.seller_id = seller.user_id
+            LEFT JOIN reviews r
+                ON r.order_id = o.order_id
+               AND r.reviewer_id = %s
             WHERE ofr.buyer_id = %s OR l.seller_id = %s
             ORDER BY
                 CASE o.status WHEN 'IN_PROGRESS' THEN 1 ELSE 2 END,
                 o.created_at DESC;
             """,
-            (uid, uid),
+            (uid, uid, uid),
         )
         my_orders = cur.fetchall()
 
@@ -886,6 +907,320 @@ def cancel_order(order_id):
         flash(e.diag.message_primary, "error")
 
     return redirect(url_for("dashboard"))
+
+# ============================================================
+# CHAT, REVIEWS & USER PROFILE ROUTES
+# ============================================================
+@app.route("/listing/<int:listing_id>/message", methods=["POST"])
+@login_required
+def start_conversation(listing_id):
+    conn = get_db()
+    try:
+        with conn.cursor() as cur:
+            # Idempotent insert: respects UNIQUE (listing_id, buyer_id)
+            cur.execute(
+                """
+                INSERT INTO conversations (listing_id, buyer_id)
+                VALUES (%s, %s)
+                ON CONFLICT (listing_id, buyer_id) DO NOTHING
+                RETURNING conversation_id;
+                """,
+                (listing_id, g.user["user_id"]),
+            )
+            row = cur.fetchone()
+
+            if not row:
+                cur.execute(
+                    """
+                    SELECT conversation_id
+                    FROM conversations
+                    WHERE listing_id = %s AND buyer_id = %s;
+                    """,
+                    (listing_id, g.user["user_id"]),
+                )
+                row = cur.fetchone()
+
+        return redirect(url_for("chat", conversation_id=row["conversation_id"]))
+
+    except psycopg.errors.RaiseException as e:
+        # Catches trg_no_self_conversation or deactivated/unverified triggers
+        flash(e.diag.message_primary, "error")
+        return redirect(url_for("listing_detail", listing_id=listing_id))
+
+
+@app.route("/inbox")
+@login_required
+def inbox():
+    uid = g.user["user_id"]
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                c.conversation_id,
+                c.listing_id,
+                c.buyer_id,
+                c.created_at,
+                l.title AS listing_title,
+                l.status AS listing_status,
+                l.seller_id,
+                buyer.user_name AS buyer_username,
+                buyer.full_name AS buyer_name,
+                seller.user_name AS seller_username,
+                seller.full_name AS seller_name,
+                last_msg.content AS last_message,
+                last_msg.sent_at AS last_message_at,
+                COALESCE(unread.cnt, 0) AS unread_count
+            FROM conversations c
+            JOIN listings l ON c.listing_id = l.listing_id
+            JOIN users buyer ON c.buyer_id = buyer.user_id
+            JOIN users seller ON l.seller_id = seller.user_id
+            LEFT JOIN LATERAL (
+                SELECT content, sent_at
+                FROM messages
+                WHERE conversation_id = c.conversation_id
+                ORDER BY sent_at DESC, message_id DESC
+                LIMIT 1
+            ) last_msg ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT COUNT(*) AS cnt
+                FROM messages
+                WHERE conversation_id = c.conversation_id
+                  AND sender_id <> %s
+                  AND is_read = FALSE
+            ) unread ON TRUE
+            WHERE c.buyer_id = %s OR l.seller_id = %s
+            ORDER BY COALESCE(last_msg.sent_at, c.created_at) DESC;
+            """,
+            (uid, uid, uid),
+        )
+        conversations = cur.fetchall()
+
+    return render_template("inbox.html", conversations=conversations)
+
+
+@app.route("/chat/<int:conversation_id>", methods=["GET", "POST"])
+@login_required
+def chat(conversation_id):
+    uid = g.user["user_id"]
+    conn = get_db()
+
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                c.conversation_id,
+                c.listing_id,
+                c.buyer_id,
+                l.title AS listing_title,
+                l.price AS listing_price,
+                l.status AS listing_status,
+                l.seller_id,
+                buyer.user_name AS buyer_username,
+                buyer.full_name AS buyer_name,
+                seller.user_name AS seller_username,
+                seller.full_name AS seller_name
+            FROM conversations c
+            JOIN listings l ON c.listing_id = l.listing_id
+            JOIN users buyer ON c.buyer_id = buyer.user_id
+            JOIN users seller ON l.seller_id = seller.user_id
+            WHERE c.conversation_id = %s;
+            """,
+            (conversation_id,),
+        )
+        convo = cur.fetchone()
+
+    if not convo:
+        abort(404)
+
+    if uid not in (convo["buyer_id"], convo["seller_id"]):
+        flash("You do not have access to this conversation.", "error")
+        return redirect(url_for("inbox"))
+
+    if request.method == "POST":
+        content = request.form.get("content", "")
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO messages (conversation_id, sender_id, content)
+                    VALUES (%s, %s, %s);
+                    """,
+                    (conversation_id, uid, content),
+                )
+        except psycopg.errors.RaiseException as e:
+            # Catches blank messages or invalid sender from trg_validate_message_sender
+            flash(e.diag.message_primary, "error")
+
+        return redirect(url_for("chat", conversation_id=conversation_id))
+
+    with conn.cursor() as cur:
+        # Mark incoming messages as read now that the user opened the chat
+        cur.execute(
+            """
+            UPDATE messages
+            SET is_read = TRUE
+            WHERE conversation_id = %s
+              AND sender_id <> %s
+              AND is_read = FALSE;
+            """,
+            (conversation_id, uid),
+        )
+
+        cur.execute(
+            """
+            SELECT
+                m.message_id,
+                m.sender_id,
+                m.content,
+                m.is_read,
+                m.sent_at,
+                u.user_name AS sender_username
+            FROM messages m
+            JOIN users u ON m.sender_id = u.user_id
+            WHERE m.conversation_id = %s
+            ORDER BY m.sent_at ASC, m.message_id ASC;
+            """,
+            (conversation_id,),
+        )
+        messages = cur.fetchall()
+
+    # Keep navbar badge accurate on the current render
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT COUNT(*) AS cnt
+            FROM messages m
+            JOIN conversations c ON m.conversation_id = c.conversation_id
+            JOIN listings l ON c.listing_id = l.listing_id
+            WHERE (c.buyer_id = %s OR l.seller_id = %s)
+              AND m.sender_id <> %s
+              AND m.is_read = FALSE;
+            """,
+            (uid, uid, uid),
+        )
+        g.unread_count = cur.fetchone()["cnt"]
+
+    other_username = convo["seller_username"] if uid == convo["buyer_id"] else convo["buyer_username"]
+    other_name = convo["seller_name"] if uid == convo["buyer_id"] else convo["buyer_name"]
+
+    return render_template(
+        "chat.html",
+        convo=convo,
+        messages=messages,
+        other_username=other_username,
+        other_name=other_name,
+    )
+
+
+@app.route("/orders/<int:order_id>/review", methods=["POST"])
+@login_required
+def submit_review(order_id):
+    rating_raw = request.form.get("rating", "").strip()
+    comment = request.form.get("comment", "").strip() or None
+
+    if not rating_raw.isdigit():
+        flash("Please select a star rating between 1 and 5.", "error")
+        return redirect(url_for("dashboard"))
+
+    conn = get_db()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO reviews (reviewer_id, order_id, rating, comment)
+                VALUES (%s, %s, %s, %s);
+                """,
+                (g.user["user_id"], order_id, int(rating_raw), comment),
+            )
+        flash("Review submitted! It is now visible on their profile.", "success")
+    except psycopg.errors.UniqueViolation:
+        flash("You have already reviewed this order.", "error")
+    except (psycopg.errors.CheckViolation, psycopg.errors.RaiseException) as e:
+        # Catches rating range check or trg_validate_review
+        flash(e.diag.message_primary, "error")
+
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/user/<username>")
+def user_profile(username):
+    conn = get_db()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT
+                u.user_id,
+                u.user_name,
+                u.full_name,
+                u.is_verified,
+                u.created_at,
+                vr.total_reviews,
+                vr.avg_rating
+            FROM users u
+            JOIN v_user_ratings vr ON u.user_id = vr.user_id
+            WHERE u.user_name = LOWER(TRIM(%s))
+              AND u.is_active = TRUE;
+            """,
+            (username,),
+        )
+        profile = cur.fetchone()
+
+        if not profile:
+            abort(404)
+
+        # Reviews RECEIVED by this user (derived without storing reviewee_id)
+        cur.execute(
+            """
+            SELECT
+                r.review_id,
+                r.rating,
+                r.comment,
+                r.created_at,
+                o.order_id,
+                o.status AS order_status,
+                l.listing_id,
+                l.title AS listing_title,
+                reviewer.user_name AS reviewer_username,
+                reviewer.full_name AS reviewer_name,
+                CASE
+                    WHEN r.reviewer_id = ofr.buyer_id THEN 'Buyer'
+                    ELSE 'Seller'
+                END AS reviewer_role
+            FROM reviews r
+            JOIN orders o ON r.order_id = o.order_id
+            JOIN offers ofr ON o.offer_id = ofr.offer_id
+            JOIN listings l ON ofr.listing_id = l.listing_id
+            JOIN users reviewer ON r.reviewer_id = reviewer.user_id
+            WHERE r.reviewer_id <> %s
+              AND (ofr.buyer_id = %s OR l.seller_id = %s)
+            ORDER BY r.created_at DESC;
+            """,
+            (profile["user_id"], profile["user_id"], profile["user_id"]),
+        )
+        reviews = cur.fetchall()
+
+        # Non-removed listings posted by this user
+        cur.execute(
+            """
+            SELECT *
+            FROM v_listing_cards
+            WHERE seller_id = %s
+              AND status <> 'REMOVED'
+            ORDER BY
+                CASE status WHEN 'AVAILABLE' THEN 1 WHEN 'RESERVED' THEN 2 ELSE 3 END,
+                created_at DESC;
+            """,
+            (profile["user_id"],),
+        )
+        listings = cur.fetchall()
+
+    return render_template(
+        "profile.html",
+        profile=profile,
+        reviews=reviews,
+        listings=listings,
+    )
 
 if __name__ == "__main__":
     app.run(debug=True)

@@ -18,17 +18,18 @@
         </div>
         <div class="flex-none flex items-center gap-2">
             {% if g.user %}
-                </span>
-                <form method="POST" action="{{ url_for('logout') }}">
-                    <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
-                </form>
-                
+                <a href="{{ url_for('inbox') }}" class="btn btn-ghost btn-sm gap-1.5">
+                    Inbox
+                    {% if g.unread_count > 0 %}
+                        <span class="badge badge-primary badge-xs">{{ g.unread_count }}</span>
+                    {% endif %}
+                </a>
                 <a href="{{ url_for('dashboard') }}" class="btn btn-ghost btn-sm">Dashboard</a>
                 <a href="{{ url_for('new_listing') }}" class="btn btn-primary btn-sm">+ Sell Item</a>
-                <span class="text-sm text-base-content/70 hidden sm:inline">
+                <a href="{{ url_for('user_profile', username=g.user.user_name) }}"
+                   class="text-sm text-base-content/70 hover:underline hidden sm:inline">
                     @{{ g.user.user_name }}
-                </span>
-
+                </a>
                 <form method="POST" action="{{ url_for('logout') }}">
                     <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
                 </form>

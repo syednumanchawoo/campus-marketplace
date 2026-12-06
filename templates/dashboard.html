@@ -50,7 +50,7 @@
                                 {% endif %}
                                 <span>
                                     <strong>{{ 'Buyer' if is_seller else 'Seller' }}:</strong>
-                                    @{{ o.buyer_username if is_seller else o.seller_username }}
+                                    <a href="{{ url_for('user_profile', username=o.buyer_username if is_seller else o.seller_username) }}" class="link link-hover">...</a>
                                 </span>
                             </div>
                         </div>
@@ -68,10 +68,33 @@
                                     <button type="submit" class="btn btn-error btn-outline btn-sm">Cancel Order</button>
                                 </form>
                             {% else %}
-                                <!-- Step 5 will place the Leave Review button right here -->
-                                <span class="text-xs text-base-content/60">
-                                    Finalized {{ o.completed_at.strftime('%d %b %Y') if o.completed_at else '' }}
-                                </span>
+                                {% if o.my_review_id %}
+                                    <span class="badge badge-outline badge-sm">
+                                        You rated {{ o.my_rating }}/5
+                                    </span>
+                                {% else %}
+                                    <details class="bg-base-200/70 rounded-box p-2">
+                                        <summary class="btn btn-outline btn-xs cursor-pointer list-none">
+                                            Leave Review
+                                        </summary>
+                                        <form method="POST" action="{{ url_for('submit_review', order_id=o.order_id) }}"
+                                              class="mt-2 space-y-2 w-64">
+                                            <select name="rating" required class="select select-bordered select-xs w-full">
+                                                <option value="5">5 &mdash; Excellent</option>
+                                                <option value="4">4 &mdash; Good</option>
+                                                <option value="3">3 &mdash; Okay</option>
+                                                <option value="2">2 &mdash; Poor / Late</option>
+                                                <option value="1">1 &mdash; No-show / Bad</option>
+                                            </select>
+                                            <textarea name="comment" rows="2"
+                                                      placeholder="Optional comment (e.g., punctual meetup, or no-show)..."
+                                                      class="textarea textarea-bordered textarea-xs w-full"></textarea>
+                                            <button type="submit" class="btn btn-primary btn-xs w-full">
+                                                Submit Review
+                                            </button>
+                                        </form>
+                                    </details>
+                                {% endif %}
                             {% endif %}
                         </div>
                     </div>

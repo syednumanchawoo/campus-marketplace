@@ -133,6 +133,12 @@
                             </div>
                         {% endif %}
 
+                        <form method="POST" action="{{ url_for('start_conversation', listing_id=listing.listing_id) }}" class="pt-1">
+                            <button type="submit" class="btn btn-outline btn-sm w-full">
+                                Message Seller
+                            </button>
+                        </form>
+
                     {% else %}
                         <button class="btn w-full" disabled>Item is {{ listing.status }}</button>
                     {% endif %}
@@ -144,7 +150,10 @@
         <div class="card bg-base-100 shadow-sm">
             <div class="card-body">
                 <div class="text-xs uppercase tracking-wide text-base-content/60 font-semibold">Seller</div>
-                <div class="text-lg font-bold">{{ listing.seller_name }}</div>
+                <a href="{{ url_for('user_profile', username=listing.seller_username) }}"
+                   class="text-lg font-bold hover:underline">
+                    {{ listing.seller_name }}
+                </a>
                 <div class="text-sm text-base-content/70">@{{ listing.seller_username }}</div>
                 <div class="mt-2 text-sm">
                     {% if seller_rating and seller_rating.total_reviews > 0 %}
