@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}@{{ profile.user_name }} | IUST Marketplace{% endblock %}
+
+{% block content %}
+<!-- User Header Card -->
+<div class="card bg-base-100 shadow-sm mb-6">
+    <div class="card-body flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-2xl font-bold">{{ profile.full_name }}</h1>
+                {% if profile.is_verified %}
+                    <span class="badge badge-success badge-sm">Verified IUST Student</span>
+                {% endif %}
+            </div>
+            <div class="text-sm text-base-content/70 mt-0.5">
+                @{{ profile.user_name }} &middot; Joined {{ profile.created_at.strftime('%b %Y') }}
+            </div>
+        </div>
+
+        <div class="bg-base-200 rounded-box px-5 py-3 text-center sm:text-right">
+            {% if profile.total_reviews > 0 %}
+                <div class="text-2xl font-extrabold text-primary">{{ profile.avg_rating }} / 5.0</div>
+                <div class="text-xs text-base-content/70">
+                    Based on {{ profile.total_reviews }} review{{ 's' if profile.total_reviews != 1 else '' }}
+                </div>
+            {% else %}
+                <div class="text-lg font-bold text-base-content/60">No ratings yet</div>
+                <div class="text-xs text-base-content/60">0 reviews</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Left 2 Columns: Reviews Received -->
+    <div class="lg:col-span-2 space-y-4">
+        <h2 class="text-xl font-bold">Reviews ({{ reviews|length }})</h2>
+
+        {% if reviews %}
+            <div class="space-y-3">
+                {% for r in reviews %}
+                    <div class="card bg-base-100 shadow-sm">
+                        <div class="card-body p-4 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="badge badge-primary font-bold">{{ r.rating }} / 5</span>
+                                    <a href="{{ url_for('user_profile', username=r.reviewer_username) }}"
+                                       class="font-semibold text-sm hover:underline">
+                                        @{{ r.reviewer_username }}
+                                    </a>
+                                    <span class="text-xs text-base-content/60">({{ r.reviewer_role }})</span>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    {% if r.order_status == 'COMPLETED' %}
+                                        <span class="badge badge-success badge-outline badge-xs">Verified Deal</span>
+                                    {% else %}
+                                        <span class="badge badge-error badge-outline badge-xs">Cancelled Order</span>
+                                    {% endif %}
+                                    <span class="text-xs text-base-content/50">
+                                        {{ r.created_at.strftime('%d %b %Y') }}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="text-xs text-base-content/60">
+                                Item:
+                                <a href="{{ url_for('listing_detail', listing_id=r.listing_id) }}" class="link link-hover">
+                                    {{ r.listing_title }}
+                                </a>
+                            </div>
+
+                            {% if r.comment %}
+                                <p class="text-sm text-base-content/85 whitespace-pre-line">{{ r.comment }}</p>
+                            {% else %}
+                                <p class="text-xs italic text-base-content/50">No written comment.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+                This student has not received any reviews yet.
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: User's Listings -->
+    <div class="space-y-4">
+        <h2 class="text-xl font-bold">Listings ({{ listings|length }})</h2>
+
+        {% if listings %}
+            <div class="space-y-3">
+                {% for item in listings %}
+                    <a href="{{ url_for('listing_detail', listing_id=item.listing_id) }}"
+                       class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow block min-w-0">
+                        <div class="card-body p-4 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="badge badge-outline badge-xs">{{ item.category_name }}</span>
+                                <span class="badge badge-xs
+                                    {% if item.status == 'AVAILABLE' %}badge-success
+                                    {% elif item.status == 'RESERVED' %}badge-warning
+                                    {% else %}badge-neutral{% endif %}">
+                                    {{ item.status }}
+                                </span>
+                            </div>
+                            <h3 class="font-bold truncate mt-1">{{ item.title }}</h3>
+                            <div class="text-sm font-semibold text-primary">
+                                {% if item.price == 0 %}Free{% else %}₹{{ "%.0f"|format(item.price) }}{% endif %}
+                            </div>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="bg-base-100 rounded-box p-6 text-sm text-base-content/60 shadow-sm">
+                No listings posted yet.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

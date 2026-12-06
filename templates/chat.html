@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Chat with @{{ other_username }} | IUST Marketplace{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <a href="{{ url_for('inbox') }}" class="btn btn-ghost btn-sm">&larr; Back to Inbox</a>
+        <a href="{{ url_for('listing_detail', listing_id=convo.listing_id) }}" class="btn btn-outline btn-sm">
+            View Listing
+        </a>
+    </div>
+
+    <!-- Chat Card -->
+    <div class="card bg-base-100 shadow-sm overflow-hidden">
+        <!-- Context Bar -->
+        <div class="p-4 border-b border-base-200 flex flex-wrap items-center justify-between gap-2 bg-base-100">
+            <div>
+                <div class="font-bold">
+                    <a href="{{ url_for('user_profile', username=other_username) }}" class="hover:underline">
+                        {{ other_name }} (@{{ other_username }})
+                    </a>
+                </div>
+                <div class="text-xs text-base-content/70">
+                    Regarding: <strong>{{ convo.listing_title }}</strong>
+                    &middot; {% if convo.listing_price == 0 %}Free{% else %}₹{{ "%.0f"|format(convo.listing_price) }}{% endif %}
+                </div>
+            </div>
+            <span class="badge badge-outline badge-sm">{{ convo.listing_status }}</span>
+        </div>
+
+        <!-- Messages List -->
+        <div id="messages-box" class="p-4 space-y-3 h-96 overflow-y-auto bg-base-200/50">
+            {% if messages %}
+                {% for msg in messages %}
+                    {% set is_mine = (msg.sender_id == g.user.user_id) %}
+                    <div class="chat {{ 'chat-end' if is_mine else 'chat-start' }}">
+                        <div class="chat-header text-xs text-base-content/60 mb-0.5">
+                            @{{ msg.sender_username }}
+                            <time class="ml-1">{{ msg.sent_at.strftime('%d %b, %I:%M %p') }}</time>
+                        </div>
+                        <div class="chat-bubble {{ 'chat-bubble-primary' if is_mine else '' }} whitespace-pre-line">
+                            {{ msg.content }}
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="h-full flex items-center justify-center text-sm text-base-content/60">
+                    Start the conversation below to ask about condition or campus meetup timing.
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Reply Form -->
+        <form method="POST" class="p-3 border-t border-base-200 bg-base-100 flex gap-2">
+            <input type="text" name="content" required autocomplete="off"
+                   placeholder="Write a message..."
+                   class="input input-bordered flex-1" />
+            <button type="submit" class="btn btn-primary">Send</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const box = document.getElementById("messages-box");
+    if (box) box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}
