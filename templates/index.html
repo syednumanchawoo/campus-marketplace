@@ -3,7 +3,8 @@
 
 {% block content %}
 <!-- Search & Filter Bar -->
-<form method="GET" action="{{ url_for('index') }}" class="bg-base-100 p-4 rounded-box shadow-sm mb-6 flex flex-col md:flex-row gap-3">
+<!-- Search & Filter Bar -->
+<form method="GET" action="{{ url_for('index') }}" class="bg-base-100 p-4 rounded-box shadow-sm mb-6 flex flex-col md:flex-row md:items-center gap-3">
     <input
         type="text"
         name="q"
@@ -21,8 +22,14 @@
         {% endfor %}
     </select>
 
+    <label class="flex items-center gap-2 cursor-pointer px-1">
+        <input type="checkbox" name="show_sold" value="1" class="checkbox checkbox-sm"
+               {% if show_sold %}checked{% endif %} />
+        <span class="text-sm whitespace-nowrap">Include Sold</span>
+    </label>
+
     <button type="submit" class="btn btn-primary">Filter</button>
-    {% if search_query or selected_category %}
+    {% if search_query or selected_category or show_sold %}
         <a href="{{ url_for('index') }}" class="btn btn-ghost">Reset</a>
     {% endif %}
 </form>

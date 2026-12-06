@@ -123,6 +123,7 @@ def issue_otp(cur, user_id: int, email: str) -> str:
 def index():
     search_query = request.args.get("q", "").strip()
     selected_category = request.args.get("category", "").strip()
+    show_sold = request.args.get("show_sold") == "1"
 
     conn = get_db()
     with conn.cursor() as cur:
@@ -133,11 +134,18 @@ def index():
         """)
         categories = cur.fetchall()
 
-        sql = """
-            SELECT *
-            FROM v_listing_cards
-            WHERE status <> 'REMOVED'
-        """
+        if show_sold:
+            sql = """
+                SELECT *
+                FROM v_listing_cards
+                WHERE status <> 'REMOVED'
+            """
+        else:
+            sql = """
+                SELECT *
+                FROM v_listing_cards
+                WHERE status IN ('AVAILABLE', 'RESERVED')
+            """
         params = []
 
         if search_query:
@@ -176,6 +184,7 @@ def index():
         categories=categories,
         search_query=search_query,
         selected_category=selected_category,
+        show_sold=show_sold,
     )
 
 
