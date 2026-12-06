@@ -21,12 +21,12 @@ RESTART IDENTITY CASCADE;
 -- Password hashes are placeholders; replace via Flask /register or a quick Python hash script
 -- ============================================================
 INSERT INTO users (user_name, full_name, email, is_verified, phone, password_hash, role, is_active) VALUES
-    ('admin_iust',       'Campus Admin',   'admin@iust.ac.in',                   TRUE,  '9906000001', 'placeholder_hash_admin',   'ADMIN',   TRUE),
-    ('  Aamir_CSE  ',    '  Aamir Mir  ',  '  Aamir.Mir@IUST.AC.IN  ',           TRUE,  '9906000002', 'placeholder_hash_aamir',   'STUDENT', TRUE),
-    ('zoya_ece',         'Zoya Khan',      'zoya.khan@iust.ac.in',               TRUE,  '9906000003', 'placeholder_hash_zoya',    'STUDENT', TRUE),
-    ('bilal_me',         'Bilal Dar',      'bilal.dar@islamicuniversity.edu.in', TRUE,  '9906000004', 'placeholder_hash_bilal',   'STUDENT', TRUE),
-    ('sana_unverified',  'Sana Bhat',      'sana.bhat@iust.ac.in',               FALSE, '9906000005', 'placeholder_hash_sana',    'STUDENT', TRUE),
-    ('tariq_inactive',   'Tariq Lone',     'tariq.lone@iust.ac.in',              TRUE,  '9906000006', 'placeholder_hash_tariq',   'STUDENT', FALSE);
+    ('admin_iust',       'Campus Admin',   'admin@iust.ac.in',                   TRUE,  '9906000001', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',   'ADMIN',   TRUE),
+    ('  Aamir_CSE  ',    '  Aamir Mir  ',  '  Aamir.Mir@IUST.AC.IN  ',           TRUE,  '9906000002', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',   'STUDENT', TRUE),
+    ('zoya_ece',         'Zoya Khan',      'zoya.khan@iust.ac.in',               TRUE,  '9906000003', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',    'STUDENT', TRUE),
+    ('bilal_me',         'Bilal Dar',      'bilal.dar@islamicuniversity.edu.in', TRUE,  '9906000004', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',   'STUDENT', TRUE),
+    ('sana_unverified',  'Sana Bhat',      'sana.bhat@iust.ac.in',               FALSE, '9906000005', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',    'STUDENT', TRUE),
+    ('tariq_inactive',   'Tariq Lone',     'tariq.lone@iust.ac.in',              TRUE,  '9906000006', 'scrypt:32768:8:1$se3no9sCrMQ7y0B1$633b370df6b82c65ad878ba1626ed08865ba3ff19d71eaded20d0a1b6ee102a05818deb100a6d6111e1c842f27402f63954a146ff6b03e7608b7dad53529f58f',   'STUDENT', FALSE);
 
 -- ============================================================
 -- 2. EMAIL OTPS (one pending OTP for unverified user #5, one used OTP for user #2)
@@ -88,19 +88,19 @@ INSERT INTO listings (seller_id, category_id, title, description, price, item_co
            150.00, 'FAIR', 'AVAILABLE', 'RENTAL');     -- 8 -> RENTAL
 
 -- ============================================================
--- 5. IMAGES (placeholder URLs render immediately in browser; max 1 primary per listing)
+-- 5. IMAGES (local demo assets served by Flask from static/seed_images/)
 -- ============================================================
 INSERT INTO images (listing_id, image_url, is_primary) VALUES
-    (1, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Casio+fx-991ES',         TRUE),
-    (1, 'https://placehold.co/600x400/cbd5e1/1e293b?text=Calculator+Back+View',   FALSE),
-    (2, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Morris+Mano+Book',       TRUE),
-    (3, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Electric+Kettle',        TRUE),
-    (4, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Arduino+Uno+Kit',        TRUE),
-    (4, 'https://placehold.co/600x400/cbd5e1/1e293b?text=Breadboard+%26+Wires',   FALSE),
-    (5, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Hero+Sprint+Cycle',      TRUE),
-    (6, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Discrete+Math+Notes',    TRUE),
-    (7, 'https://placehold.co/600x400/e2e8f0/1e293b?text=C+%26+DSA+Tutoring',     TRUE),
-    (8, 'https://placehold.co/600x400/e2e8f0/1e293b?text=Mini+Drafter+Rental',    TRUE);
+    (1, '/static/seed_images/calculator_1.jpg', TRUE),
+    (1, '/static/seed_images/calculator_2.jpg', FALSE),
+    (2, '/static/seed_images/morris_mano.jpg',  TRUE),
+    (3, '/static/seed_images/kettle.jpg',       TRUE),
+    (4, '/static/seed_images/arduino_1.jpg',    TRUE),
+    (4, '/static/seed_images/arduino_2.jpg',    FALSE),
+    (5, '/static/seed_images/cycle.jpg',        TRUE),
+    (6, '/static/seed_images/notes.jpg',        TRUE),
+    (7, '/static/seed_images/tutoring.jpg',     TRUE),
+    (8, '/static/seed_images/drafter.jpg',      TRUE);
 
 -- ============================================================
 -- 6. OFFERS (IDs 1-6 — inserted while all listings are AVAILABLE)
